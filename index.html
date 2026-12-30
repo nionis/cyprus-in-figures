@@ -1,29 +1,43 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-from="2024">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cyprus in Figures 2026, an infographic</title>
+<title>Cyprus in Figures, 2026 edition</title>
 <meta name="description" content="Cyprus drawn in countable things: people, prices, debt, tourists, trade, energy, water and more, from the Statistical Service of Cyprus publication Cyprus in Figures 2026.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Cyprus in Figures 2026, an infographic">
-<meta property="og:description" content="997 dots, one for every thousand people in Cyprus, and ten more pictures of the island in numbers.">
+<meta property="og:title" content="Cyprus in Figures, 2026 edition">
+<meta property="og:description" content="997 dots, one for every thousand people in Cyprus, and eleven more pictures of the island in numbers.">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="Cyprus in Figures 2026, an infographic">
-<meta name="twitter:description" content="997 dots, one for every thousand people in Cyprus, and ten more pictures of the island in numbers.">
+<meta name="twitter:title" content="Cyprus in Figures, 2026 edition">
+<meta name="twitter:description" content="997 dots, one for every thousand people in Cyprus, and eleven more pictures of the island in numbers.">
 <meta name="theme-color" content="#D5EAE2">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
 <script type="module" src="js/main.js"></script>
 </head>
 <body>
+<form class="bar" id="compare">
+  <div class="wrap">
+    <p class="edition">Cyprus in Figures, 2026 edition</p>
+    <fieldset>
+      <legend class="sr">Compare 2025 with</legend>
+      <span class="prompt" aria-hidden="true">Compare 2025 with</span>
+      <label><input type="radio" name="from" value="2024" checked><span>2024</span></label>
+      <label><input type="radio" name="from" value="2020"><span>2020</span></label>
+    </fieldset>
+    <p class="sr" id="compare-status" role="status"></p>
+  </div>
+</form>
+
 <main>
 
 <header class="hero patina">
   <div class="wrap">
     <div class="hero-text">
       <h1>997 dots, one for every thousand people in Cyprus</h1>
-      <p>The population reached 997,400 at the end of 2025. Regroup the dots to see who they are.</p>
+      <p class="y2024">The population reached 997,400 at the end of 2025, up 14,400 in a year. Regroup the dots to see who they are.</p>
+      <p class="y2020">The population reached 997,400 at the end of 2025, up 82,900 since 2020. Regroup the dots to see who they are.</p>
     </div>
     <figure id="f-hero">
       <p class="fallback">Lefkosia has 373,800 residents, Lemesos 284,700, Larnaka 167,800, Pafos 110,900 and Ammochostos 60,200.</p>
@@ -32,11 +46,13 @@
   </div>
 </header>
 
-<section class="chapter split paper">
+<section class="chapter side paper">
   <div class="wrap">
     <div class="text">
-      <h2>Migration made up five-sixths of population growth in 2025</h2>
-      <p>Cyprus recorded 9,257 births and 6,828 deaths, with a fertility rate of 1.3. Net migration, which is arrivals minus departures, was 11,966. Life expectancy at birth is 85.9 years for women and 82.1 for men.</p>
+      <h2 class="y2024">Net migration slowed by 12% in 2025</h2>
+      <h2 class="y2020">Net migration was 38% higher in 2025 than in 2020</h2>
+      <p class="y2024">Arrivals minus departures added 11,966 people, down from 13,588 in 2024. Births fell by 509 to 9,257 while deaths rose slightly to 6,828, so natural growth slowed too.</p>
+      <p class="y2020">Arrivals minus departures added 11,966 people in 2025, against 8,650 in 2020. Births went the other way, from 9,930 to 9,257, so growth now depends more on migration.</p>
     </div>
     <div class="picture">
       <figure id="f-migration">
@@ -52,6 +68,7 @@
     <div class="text">
       <h2>Eleven months of 2025 had warmer days than normal</h2>
       <p>The average daily high across 21 weather stations was 25.3°C, against a 1961 to 2010 normal of 23.4°C. February was the one month below normal, by 0.5°. March ran 4.1° above and November 4.4° above.</p>
+      <p class="fixed">This edition gives monthly temperatures for 2025 only, so this chapter compares with the long-term normal.</p>
     </div>
     <div class="picture">
       <figure id="f-sun">
@@ -65,8 +82,10 @@
 <section class="chapter stack paper">
   <div class="wrap">
     <div class="text">
-      <h2>Information and communication went from sixth-largest industry to first</h2>
-      <p>GDP reached €38.3 billion in 2025, up 4.8% in real terms. Information and communication produced 13.5% of value added. Hotels and restaurants grew more than fivefold from their 2020 low.</p>
+      <h2 class="y2024">Information and communication grew 16% in a year</h2>
+      <h2 class="y2020">Information and communication went from sixth-largest industry to first</h2>
+      <p class="y2024">It was already the largest industry in 2024 and reached 13.5% of value added in 2025. Finance and insurance shrank by 2.5%. GDP was €38.3 billion, up 4.8% in real terms.</p>
+      <p class="y2020">It produced 13.5% of value added in 2025, up from 8.7% in 2020. Hotels and restaurants grew more than fivefold from their 2020 low. GDP was €38.3 billion, against €22.4 billion in 2020.</p>
     </div>
     <div class="picture">
       <figure id="f-industries">
@@ -80,8 +99,10 @@
 <section class="chapter stack patina">
   <div class="wrap">
     <div class="text">
-      <h2>What €100 bought in 2020 costs €117 now</h2>
-      <p>Each line is one part of the consumer price index, priced for 2025. Housing and energy rose the most. Clothing, and information and communication, cost slightly less than in 2020.</p>
+      <h2 class="y2024">Prices barely moved between 2024 and 2025</h2>
+      <h2 class="y2020">What €100 bought in 2020 cost €117 in 2025</h2>
+      <p class="y2024">What cost €100 in 2024 cost €100.13 a year later. Restaurants and hotels went up the most, by 4.7%. Clothing got 6.5% cheaper, and food, transport and housing slipped slightly.</p>
+      <p class="y2020">Housing and energy rose the most, by 37%. Clothing, and information and communication, cost slightly less than in 2020.</p>
     </div>
     <div class="picture">
       <figure id="f-receipt">
@@ -95,8 +116,10 @@
 <section class="chapter split paper">
   <div class="wrap">
     <div class="text">
-      <h2>Public debt fell from 114% of GDP to 52%</h2>
-      <p>General government gross debt was 113.6% of GDP in 2020 and 52.3% in 2025. A deficit of 5.6% of GDP in 2020 became surpluses of 1.7%, 4.0% and 3.6% in the last three years.</p>
+      <h2 class="y2024">Public debt fell from 60% of GDP to 52% in a year</h2>
+      <h2 class="y2020">Public debt fell from 114% of GDP in 2020 to 52%</h2>
+      <p class="y2024">Gross debt dropped from €21.8 billion to €20.1 billion while the economy grew. The budget stayed in surplus, at 3.6% of GDP after 4.0% in 2024.</p>
+      <p class="y2020">Gross debt dropped from €25.4 billion to €20.1 billion while the economy grew. The budget went from a deficit of 5.6% of GDP to a surplus of 3.6%.</p>
     </div>
     <div class="picture">
       <figure id="f-debt">
@@ -110,8 +133,10 @@
 <section class="chapter stack sea">
   <div class="wrap">
     <div class="text">
-      <h2>4.5 tourists arrived for every resident</h2>
-      <p>Cyprus had 4,534,100 tourist arrivals in 2025, and tourism brought in €3,696 million, about €815 each. The United Kingdom alone sent more arrivals than there are residents.</p>
+      <h2 class="y2024">Tourist arrivals grew 12% in a year</h2>
+      <h2 class="y2020">Seven times as many tourists came as in 2020</h2>
+      <p class="y2024">Cyprus had 4,534,100 tourist arrivals in 2025, about 4.5 for every resident. Israel sent 163,200 more than in 2024, the biggest rise of any country listed. Revenue grew 15% to €3,696 million.</p>
+      <p class="y2020">Covid entry bans held arrivals to 631,600 in 2020. In 2025 there were 4,534,100, about 4.5 for every resident, and they brought in €3,696 million.</p>
     </div>
     <div class="picture">
       <figure id="f-tourism">
@@ -125,8 +150,10 @@
 <section class="chapter side patina">
   <div class="wrap">
     <div class="text">
-      <h2>A quarter of goods exports went to Libya</h2>
-      <p>Cyprus imported €14.0 billion of goods in 2025 and exported €5.6 billion. Exports to Libya were €1,376 million, up from €787 million in 2024.</p>
+      <h2 class="y2024">Libya overtook the United Kingdom as the top export market</h2>
+      <h2 class="y2020">Goods exports doubled, and a quarter now go to Libya</h2>
+      <p class="y2024">Goods exports to Libya rose 75% in a year, to €1,376 million. Those to the United Kingdom fell from €1,130 million to €270 million. In total, exports grew 8% and imports 11%.</p>
+      <p class="y2020">Exports to Libya grew from €163 million in 2020 to €1,376 million in 2025. Total exports reached €5.6 billion. Imports grew 84%, to €14.0 billion.</p>
     </div>
     <div class="picture">
       <figure id="f-trade">
@@ -140,8 +167,10 @@
 <section class="chapter stack sun">
   <div class="wrap">
     <div class="text">
-      <h2>Solar output is four and a half times what it was in 2020</h2>
-      <p>Renewables produced 27% of the island's electricity in 2025, up from 12% in 2020. Conventional generation did not fall: it was 4,292.8 GWh, against 4,252.6 GWh in 2020.</p>
+      <h2 class="y2024">Solar output grew by a fifth in a year</h2>
+      <h2 class="y2020">Solar output is four and a half times what it was in 2020</h2>
+      <p class="y2024">Renewables produced 27% of the island's electricity in 2025, up from 24% in 2024. Conventional generation fell by 2%, to 4,292.8 GWh.</p>
+      <p class="y2020">Renewables produced 27% of the island's electricity in 2025, up from 12% in 2020. Conventional generation did not fall. It was 4,292.8 GWh, against 4,252.6 GWh in 2020.</p>
     </div>
     <div class="picture">
       <figure id="f-solar">
@@ -152,11 +181,14 @@
   </div>
 </section>
 
-<section class="chapter side paper">
+<section class="chapter split paper">
   <div class="wrap">
     <div class="text">
-      <h2>Desalination now supplies more water than rivers and dams</h2>
-      <p>Desalination plants delivered 77.2 million m³ in 2024, while fresh surface water fell to 71.4 million. Groundwater is recorded at 135.0 million m³ every year and remains the largest source.</p>
+      <h2 class="y2024">Desalination overtook rivers and dams in 2024</h2>
+      <h2 class="y2020">Desalination more than doubled from 2020 to 2024</h2>
+      <p class="y2024">Desalination plants delivered 77.2 million m³ in 2024, up from 60.2 million in 2023. Fresh surface water fell from 89.7 to 71.4 million.</p>
+      <p class="y2020">Desalination plants delivered 77.2 million m³ in 2024, up from 29.8 million in 2020. Fresh surface water fell from 96.4 to 71.4 million.</p>
+      <p class="fixed">Water figures in this edition stop at 2024, so <span class="y2024">this chapter compares 2023 with 2024.</span><span class="y2020">this chapter compares 2020 with 2024.</span></p>
     </div>
     <div class="picture">
       <figure id="f-water">
@@ -167,11 +199,13 @@
   </div>
 </section>
 
-<section class="chapter stack ink">
+<section class="chapter split ink">
   <div class="wrap">
     <div class="text">
-      <h2>Fast home internet went from almost nobody to 85% of households</h2>
-      <p>In 2020 one household in 200 could download at 100 Mbit/s or more. By 2025 it was 85.1% of households.</p>
+      <h2 class="y2024">Fast home internet went from 60% of households to 85% in a year</h2>
+      <h2 class="y2020">Fast home internet went from almost nobody to 85% of households</h2>
+      <p class="y2024">In 2024, 59.9% of households could download at 100 Mbit/s or more. By 2025 it was 85.1%.</p>
+      <p class="y2020">In 2020 one household in 200 could download at 100 Mbit/s or more. By 2025 it was 85.1% of households.</p>
     </div>
     <div class="picture">
       <figure id="f-broadband">
@@ -187,6 +221,7 @@
     <div class="text">
       <h2>How Cyprus compares in the EU</h2>
       <p>Cyprus had the second-fastest population growth in the EU, after Malta. It is ahead of the EU figure on employment and young people's schooling, and behind it on output per worker and adult learning.</p>
+      <p class="fixed">The EU tables give one year for each measure, so this chapter compares countries, not years.</p>
     </div>
     <div class="picture">
       <figure id="f-eu">

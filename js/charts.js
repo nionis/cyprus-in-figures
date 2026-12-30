@@ -1,5 +1,5 @@
-// One render function per figure. A render function fills its <figure> and, when the
-// picture depends on the container width, returns { el, draw(width) } for main.js to call.
+// One render function per figure. A render function fills its <figure>, comparing the latest
+// year with `from`, and when the picture depends on the container width returns draw(width).
 import * as D from './data.js';
 import { districts } from './map.js';
 
@@ -7,6 +7,17 @@ const fmt = (v, digits = 1) => v.toLocaleString('en-US', { minimumFractionDigits
 const int = (v) => fmt(v, 0);
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 const n2 = (v) => Math.round(v * 100) / 100;
+const signed = (v, digits = 1) => {
+  const size = fmt(Math.abs(v), digits);
+  return Number(size.replaceAll(',', '')) === 0 ? size : `${v > 0 ? '+' : '\u2212'}${size}`;
+};
+
+/** Indexes of the two years to compare. A section whose latest year is `from` compares with the year before. */
+export function span({ years }, from) {
+  const last = years.length - 1;
+  const first = years.indexOf(from);
+  return [first < last ? first : last - 1, last];
+}
 
 export function svg(width, height, label, inner, viewBox = `0 0 ${width} ${height}`) {
   return `<svg width="${n2(width)}" height="${n2(height)}" viewBox="${viewBox}" role="img" aria-label="${label}">${inner}</svg>`;
@@ -46,75 +57,95 @@ const islandPaths = (attrs = '') => Object.values(districts).map((d) => `<path d
 /* Hero */
 
 const DOT_SPACING = 3.75;
-const people = (thousands) => `${fmt(thousands)}<span class="unit"> thousand</span>`;
-const [young, working, old] = D.population.ages;
-const added = D.population.total2025 - D.population.total2020;
+const TOTAL_DOTS = 997;
 
-export const views = {
-  where: {
-    status: 'Grouped by where they live: five districts.',
-    groups: D.population.districts.map((d, i) => ({
-      name: d.name,
-      dots: [374, 60, 168, 284, 111][i], // largest remainder, so they add to 997
-      value: people(d.thousands),
-      at: [[414, 355], [713, 360], [543, 400], [300, 468], [110, 438]][i],
-      over: i < 2,
-    })),
-  },
-  age: {
-    status: 'Grouped by how old they are: three age groups.',
-    groups: [[young, 149, 170], [working, 660, 480], [old, 188, 800]]
-      .map(([a, dots, x]) => ({ name: a.name, dots, value: `${fmt(a.share)}%`, at: [x, 340] })),
-  },
-  sex: {
-    status: 'Grouped into women and men.',
-    groups: [
-      { name: 'Women', dots: 507, value: int(D.population.women * 1000), at: [300, 340] },
-      { name: 'Men', dots: 490, value: int(D.population.men * 1000), at: [700, 340] },
-    ],
-  },
-  new: {
-    status: 'Grouped into the population of 2020 and the people added since.',
-    groups: [
-      { name: 'Here in 2020', dots: 914, value: int(D.population.total2020 * 1000), at: [380, 340] },
-      { name: 'Added since', dots: 83, value: `${int(added * 1000)} more`, at: [760, 340], className: 'added' },
-    ],
-  },
-};
+export function views(from) {
+  const P = D.population;
+  const [a, b] = span(P, from);
+  const people = (list) => `${int(list[b] * 1000)}<br>${signed((list[b] - list[a]) * 1000, 0)}`;
+  const before = Math.round(P.total[a]);
+  return {
+    where: {
+      status: `Grouped by where they live, with the change since ${from}.`,
+      groups: P.districts.map((d, i) => ({
+        name: d.name,
+        dots: [374, 60, 168, 284, 111][i], // largest remainder, so they add to 997
+        value: `${fmt(d.thousands[b])}<span class="unit"> thousand</span>, ${signed(d.thousands[b] - d.thousands[a])}`,
+        at: [[414, 355], [713, 360], [543, 400], [300, 468], [110, 438]][i],
+        over: i < 2,
+      })),
+    },
+    age: {
+      status: `Grouped by how old they are, with the shares of ${from}.`,
+      groups: P.ages.map((g, i) => ({
+        name: g.name,
+        dots: [149, 660, 188][i],
+        value: `${fmt(g.share[b])}%<br>was ${fmt(g.share[a])}%`,
+        at: [[170, 340], [480, 340], [800, 340]][i],
+      })),
+    },
+    sex: {
+      status: `Grouped into women and men, with the change since ${from}.`,
+      groups: [
+        { name: 'Women', dots: 507, value: people(P.women), at: [300, 340] },
+        { name: 'Men', dots: 490, value: people(P.men), at: [700, 340] },
+      ],
+    },
+    new: {
+      status: `Grouped into the population of ${from} and the people added since.`,
+      groups: [
+        { name: `Here in ${from}`, dots: before, value: int(P.total[a] * 1000), at: [380, 340] },
+        { name: 'Added since', dots: TOTAL_DOTS - before, value: `${int((P.total[b] - P.total[a]) * 1000)} more`, at: [760, 340], className: 'added' },
+      ],
+    },
+  };
+}
 
+function heroTable(from) {
+  const P = D.population;
+  const [a, b] = span(P, from);
+  const row = (name, list, unit = '') => [name, `${fmt(list[a])}${unit}`, `${fmt(list[b])}${unit}`, signed(list[b] - list[a])];
+  return table(['t-hero', 'Population at the end of the year, thousands or % of people', ['Group', P.years[a], P.years[b], 'Change'], [
+    row('Everyone', P.total),
+    ...P.districts.map((d) => row(d.name, d.thousands)),
+    row('Women', P.women),
+    row('Men', P.men),
+    ...P.ages.map((g) => row(`Aged ${g.name}`, g.share, '%')),
+  ]]);
+}
+
+/** Builds the dot map once and returns show(viewName, from), which regroups it. */
 export function renderHero(figure) {
-  const count = sum(views.where.groups.map((g) => g.dots));
-  const dots = Array.from({ length: count }, (_, i) =>
-    `<circle class="dot${i >= views.new.groups[0].dots ? ' added' : ''}" r="2.7" style="--delay:${Math.round((i / count) * 200)}ms"/>`).join('');
-  const tableRows = [
-    ...D.population.districts.map((d) => [d.name, 'District', `${fmt(d.thousands)} thousand`]),
-    ...D.population.ages.map((a) => [a.name, 'Age', `${fmt(a.share)}%`]),
-    ['Women', 'Sex', `${fmt(D.population.women)} thousand`],
-    ['Men', 'Sex', `${fmt(D.population.men)} thousand`],
-    ['Population in 2020', 'Change', `${fmt(D.population.total2020)} thousand`],
-    ['Added from 2020 to 2025', 'Change (calculated)', `${fmt(added)} thousand`],
-  ];
+  const dots = Array.from({ length: TOTAL_DOTS }, (_, i) =>
+    `<circle class="dot" r="2.7" style="--delay:${Math.round((i / TOTAL_DOTS) * 200)}ms"/>`).join('');
 
   figure.innerHTML = `<div class="map">
-${svg(1000, 600, 'Map of Cyprus with 997 dots, one for every thousand people, clustered by district. Lefkosia has the most.',
-    `<g class="island">${islandPaths()}</g><g>${dots}</g>`)}
+<svg viewBox="0 0 1000 600" role="img" aria-label="Map of Cyprus with 997 dots, one for every thousand people, clustered by district. Lefkosia has the most."><g class="island">${islandPaths()}</g><g>${dots}</g></svg>
 <div class="labels" aria-hidden="true"></div></div>
-<fieldset><legend class="sr">Group the dots by</legend>${[['where', 'Where they live'], ['age', 'How old they are'], ['sex', 'Women and men'], ['new', 'New since 2020']]
+<fieldset><legend class="sr">Group the dots by</legend>${[['where', 'Where they live'], ['age', 'How old they are'], ['sex', 'Women and men'], ['new', '']]
     .map(([value, label], i) => `<label><input type="radio" name="view" value="${value}"${i ? '' : ' checked'}><span>${label}</span></label>`).join('')}</fieldset>
 <p class="status" role="status"></p>
 <p class="note">One dot is 1,000 people. Dots are grouped by district, not placed at addresses. Figures cover the government-controlled area, so Keryneia has none.</p>
-${table(['t-hero', 'Population at the end of 2025', ['Group', 'Kind', 'People'], tableRows])}`;
-  const svgEl = figure.querySelector('svg');
-  svgEl.removeAttribute('width');
-  svgEl.removeAttribute('height');
+<div class="numbers"></div>`;
 
   const map = figure.querySelector('.map');
   const labels = figure.querySelector('.labels');
   const status = figure.querySelector('.status');
+  const numbers = figure.querySelector('.numbers');
+  const newLabel = figure.querySelector('[value="new"] + span');
   const circles = figure.querySelectorAll('.dot');
+  let shownFrom;
 
-  return function setView(name) {
-    const view = views[name];
+  return function show(name, from) {
+    const all = views(from);
+    const view = all[name];
+    if (from !== shownFrom) {
+      shownFrom = from;
+      newLabel.textContent = `New since ${from}`;
+      numbers.innerHTML = heroTable(from);
+      const before = all.new.groups[0].dots;
+      circles.forEach((circle, i) => circle.classList.toggle('added', i >= before));
+    }
     map.dataset.view = name;
     let i = 0;
     for (const group of view.groups) {
@@ -134,13 +165,9 @@ ${table(['t-hero', 'Population at the end of 2025', ['Group', 'Kind', 'People'],
 
 /* 1. Migration */
 
-export function renderMigration(figure) {
-  const natural = D.vitals.births - D.vitals.deaths;
-  const inkDots = Math.round(natural / 100);
-  const copperDots = Math.round(D.migration.net / 100);
-  const here = cluster(inkDots, 9).map(([x, y]) => `<circle cx="${440 + x}" cy="${380 + y}" r="6" fill="var(--ink)"/>`).join('');
-  const arriving = Array.from({ length: copperDots }, (_, i) => {
-    const t = i / (copperDots - 1);
+function arrivals(count) {
+  return Array.from({ length: count }, (_, i) => {
+    const t = i / (count - 1);
     const a = (1 - t) ** 2;
     const b = 2 * (1 - t) * t;
     const c = t ** 2;
@@ -151,19 +178,29 @@ export function renderMigration(figure) {
     const offset = ((4 + 36 * t) * Math.sin(i * 2.4)) / Math.hypot(dx, dy);
     return `<circle cx="${n2(x - dy * offset)}" cy="${n2(y + dx * offset)}" r="6" fill="var(--copper)"/>`;
   }).join('');
+}
 
+export function renderMigration(figure, from) {
+  const { years, births, deaths } = D.vitals;
+  const { net } = D.migration;
+  const pair = span(D.vitals, from);
+  const natural = births.map((n, i) => n - deaths[i]);
+  const row = (name, list) => [name, ...pair.map((i) => int(list[i])), signed(list[pair[1]] - list[pair[0]], 0)];
   const el = mount(figure,
     'One dot is 100 people. Copper dots are net migration, dark dots are births minus deaths.',
-    table(['t-migration', 'Population change in 2025', ['Component', 'People'], [
-      ['Births', int(D.vitals.births)],
-      ['Deaths', int(D.vitals.deaths)],
-      ['Births minus deaths (calculated)', int(natural)],
-      ['Net migration', int(D.migration.net)],
+    table(['t-migration', 'Population change', ['People', ...pair.map((i) => years[i]), 'Change'], [
+      row('Births', births),
+      row('Deaths', deaths),
+      row('Births minus deaths (calculated)', natural),
+      row('Net migration', net),
     ]]));
-  el.innerHTML = `<svg viewBox="0 0 1040 620" style="width:100%;height:auto" role="img" aria-label="Net migration of ${int(D.migration.net)} people dwarfs the ${int(natural)} by which births exceeded deaths in 2025.">
-${islandPaths('fill="var(--patina)" stroke="var(--patina)" stroke-width="1.5"')}${here}${arriving}</svg>
-<div class="label" style="left:42%;top:53%;transform:translate(-50%,-100%)"><b>${int(natural)}</b>more births than deaths</div>
-<div class="label" style="left:52%;top:80%;color:var(--copper)"><b>${int(D.migration.net)}</b>net migration</div>`;
+  el.innerHTML = `<div class="pair">${pair.map((i) => {
+    const here = cluster(Math.round(natural[i] / 100), 9).map(([x, y]) => `<circle cx="${n2(440 + x)}" cy="${n2(380 + y)}" r="6" fill="var(--ink)"/>`).join('');
+    return `<div><p class="year">${years[i]}</p><div class="isle"><svg viewBox="0 0 1040 620" role="img" aria-label="${years[i]}: net migration of ${int(net[i])} people, and ${int(natural[i])} more births than deaths.">
+${islandPaths('fill="var(--patina)" stroke="var(--patina)" stroke-width="1.5"')}${here}${arrivals(Math.round(net[i] / 100))}</svg>
+<div class="label" style="left:42%;top:52%;transform:translate(-50%,-100%)"><b>${int(natural[i])}</b>more births than deaths</div>
+<div class="label" style="left:47%;top:80%;color:var(--copper)"><b>${int(net[i])}</b>net migration</div></div></div>`;
+  }).join('')}</div>`;
 }
 
 /* 2. Temperature */
@@ -171,12 +208,12 @@ ${islandPaths('fill="var(--patina)" stroke="var(--patina)" stroke-width="1.5"')}
 export function renderSun(figure) {
   const { months, actual, normal, year, yearNormal } = D.temperature;
   const diffs = actual.map((a, i) => a - normal[i]);
-  const signed = (d) => `${d > 0 ? '+' : '\u2212'}${fmt(Math.abs(d))}°`;
+  const degrees = (d) => `${signed(d)}°`;
   const el = mount(figure,
     'Each ray is the average daily high of one month. The dark arc is the 1961 to 2010 normal and copper is the part above it.',
     table(['t-sun', 'Mean daily maximum temperature, °C', ['Month', '2025', 'Normal 1961 to 2010', 'Difference'], [
-      ...months.map((m, i) => [m, fmt(actual[i]), fmt(normal[i]), signed(diffs[i])]),
-      ['Year', fmt(year), fmt(yearNormal), signed(year - yearNormal)],
+      ...months.map((m, i) => [m, fmt(actual[i]), fmt(normal[i]), degrees(diffs[i])]),
+      ['Year', fmt(year), fmt(yearNormal), degrees(year - yearNormal)],
     ]]));
 
   const draw = (width) => {
@@ -201,14 +238,14 @@ export function renderSun(figure) {
         + (a > n ? wedge(radius(n), radius(a), 'var(--copper)') : '')
         + `<path d="M${at(radius(n), t - w)}A${n2(radius(n))} ${n2(radius(n))} 0 0 1 ${at(radius(n), t + w)}" stroke="var(--ink)" stroke-width="2.5" fill="none"/>`
         + text(lx, ly - 2, months[i], `class="b" ${mid}`)
-        + text(lx, ly + 14, signed(diffs[i]), mid);
+        + text(lx, ly + 14, degrees(diffs[i]), mid);
     }).join('');
 
     el.innerHTML = svg(size, size, 'Average daily high by month in 2025: eleven months were above the 1961 to 2010 normal, and February was below it.',
       `<circle r="${n2(inner - 6)}" fill="var(--citrus)"/>${text(0, -8, `${fmt(year)}°`, `class="n" ${mid}`)}${text(0, 12, 'average', mid)}${text(0, 28, 'daily high', mid)}${rays}`,
       `${-size / 2} ${-size / 2} ${size} ${size}`);
   };
-  return { el, draw };
+  return draw;
 }
 
 /* 3. Industries */
@@ -225,12 +262,14 @@ function spread(ys, gap, max) {
   return out;
 }
 
-export function renderIndustries(figure) {
-  const { rows, totalGva2025 } = D.industries;
+export function renderIndustries(figure, from) {
+  const { years, total } = D.industries;
+  const [a, b] = span(D.industries, from);
+  const rows = D.industries.rows.map((r) => ({ ...r, from: r.value[a], to: r.value[b] }));
   const el = mount(figure,
     'Each line is one industry. Its ends are gross value added at current prices, in € millions.',
-    table(['t-industries', 'Gross value added, € millions', ['Industry', '2020', '2025', 'Share of 2025 total (calculated)'],
-      rows.map((r) => [r.name, fmt(r.from), fmt(r.to), `${fmt((r.to / totalGva2025) * 100)}%`])]));
+    table(['t-industries', 'Gross value added, € millions', ['Industry', years[a], years[b], 'Change (calculated)', `Share of ${years[b]} total (calculated)`],
+      rows.map((r) => [r.name, fmt(r.from), fmt(r.to), `${signed((r.to / r.from - 1) * 100)}%`, `${fmt((r.to / total[b]) * 100)}%`])]));
 
   const draw = (width) => {
     const small = width < 640;
@@ -250,27 +289,29 @@ export function renderIndustries(figure) {
 ${text(x0 - 10, left[i] + 5, int(r.from), `${end}${r.tone ? ' class="b"' : ''}`)}
 ${text(x1 + 13, right[i] + 5, `${small ? r.short : r.name} ${int(r.to)}`, r.tone ? 'class="b"' : '')}</g>`;
     }).join('');
-    el.innerHTML = svg(width, height, 'Slope chart from 2020 to 2025: information and communication rose from sixth place to first among these industries.',
-      text(x0, 16, '2020', `class="m" ${mid}`) + text(x1, 16, '2025', `class="m" ${mid}`) + lines);
+    // Crop the empty range below the lowest line, keeping the scale the same for both years.
+    el.innerHTML = svg(width, Math.max(...left, ...right) + 14, `Slope chart from ${years[a]} to ${years[b]}: information and communication grew from €${int(rows[0].from)} million to €${int(rows[0].to)} million, the largest of these industries.`,
+      text(x0, 16, years[a], `class="m" ${mid}`) + text(x1, 16, years[b], `class="m" ${mid}`) + lines);
   };
-  return { el, draw };
+  return draw;
 }
 
 /* 4. Prices */
 
-export function renderReceipt(figure) {
-  const price = (item) => 10000 / item.index2020;
-  const items = [...D.prices.items].sort((a, b) => price(b) - price(a));
-  const all = D.prices.all;
+export function renderReceipt(figure, from) {
+  const { years, all } = D.prices;
+  const [a, b] = span(D.prices, from);
+  const price = (item) => (100 * item.index[b]) / item.index[a];
+  const items = [...D.prices.items].sort((p, q) => price(q) - price(p));
   const el = mount(figure,
-    'Each bar starts at €100. Copper costs more than in 2020, green costs less.',
-    table(['t-receipt', 'Price in 2025 of what cost €100 in 2020 (calculated)', ['Item', '€'],
-      [...items, all].map((i) => [i.name, fmt(price(i))])]));
+    `Each bar starts at €100. Copper costs more than in ${years[a]}, green costs less.`,
+    table(['t-receipt', `Price in ${years[b]} of what cost €100 in ${years[a]} (calculated)`, ['Item', '€'],
+      [...items, all].map((i) => [i.name, fmt(price(i), 2)])]));
 
   const draw = (width) => {
     const w = Math.min(width, 640);
     const pad = w < 420 ? 16 : 40;
-    const x = (v) => pad + ((v - 95) / 43) * (w - 2 * pad);
+    const x = (v) => pad + ((v - 93) / 45) * (w - 2 * pad);
     const row = 50;
     const first = 112;
     const rule = first + items.length * row + 4;
@@ -281,7 +322,7 @@ export function renderReceipt(figure) {
       const tone = item === all || v >= 100 ? 'var(--copper)' : 'var(--malachite)';
       const cls = big ? 'class="n"' : 'class="m" style="font-weight:400"';
       const y = top + (big ? 34 : 24);
-      return text(pad, y, item.name, cls) + text(w - pad, y, `€${int(v)}`, `${cls} ${end}`)
+      return text(pad, y, item.name, cls) + text(w - pad, y, `€${fmt(v, 2)}`, `${cls} ${end}`)
         + `<rect x="${n2(Math.min(x(100), x(v)))}" y="${y + 9}" width="${n2(Math.max(2, Math.abs(x(v) - x(100))))}" height="${big ? 14 : 8}" fill="${tone}"/>`
         + `<path d="M${n2(x(100))} ${y + 5}v${big ? 22 : 16}" stroke="var(--ink)" stroke-width="2"/>`;
     };
@@ -291,66 +332,58 @@ export function renderReceipt(figure) {
     let edge = `M0 0H${w}V${height - 12}`;
     for (let i = teeth; i > 0; i--) edge += `L${n2((i - .5) * step)} ${height}L${n2((i - 1) * step)} ${height - 12}`;
 
-    el.innerHTML = svg(w, height, `Till receipt: what cost €100 in 2020 cost €${int(price(all))} in 2025 across all items.`,
+    el.innerHTML = svg(w, height, `Till receipt: what cost €100 in ${years[a]} cost €${fmt(price(all), 2)} in ${years[b]} across all items.`,
       `<path d="${edge}Z" fill="var(--paper)"/>`
-      + text(w / 2, 46, 'What cost €100 in 2020', `class="n" ${mid}`)
-      + text(w / 2, 70, 'price in 2025', mid)
+      + text(w / 2, 46, `What cost €100 in ${years[a]}`, `class="n" ${mid}`)
+      + text(w / 2, 70, `price in ${years[b]}`, mid)
       + text(x(100), 104, '€100', `class="b" ${mid}`)
       + items.map((item, i) => line(item, first + i * row, false)).join('')
       + `<path d="M${pad} ${rule + 6}H${w - pad}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 5"/>`
       + line(all, rule + 8, true));
   };
-  return { el, draw };
+  return draw;
 }
 
 /* 5. Debt */
 
-export function renderDebt(figure) {
-  const { years } = D.debt;
+export function renderDebt(figure, from) {
+  const { years, debt, balance } = D.debt;
+  const pair = span(D.debt, from);
   const el = mount(figure,
-    'One coin is 2% of GDP. The copper stack is 2025.',
+    `One coin is 2% of GDP. The copper stack is ${years[pair[1]]}.`,
     table(['t-debt', 'General government, % of GDP', ['Year', 'Gross debt', 'Budget balance'],
-      years.map((d) => [d.year, fmt(d.debt), fmt(d.balance)])]));
+      years.map((y, i) => [y, fmt(debt[i]), signed(balance[i])])]));
 
   const draw = (width) => {
     const small = width < 640;
-    const w = Math.min(width, 700);
-    const stack = small ? 64 : 112;
-    const pitch = small ? 4 : 7;
+    const w = Math.min(width, 560);
+    const stack = small ? 108 : 150;
+    const pitch = small ? 5 : 7;
     const rx = stack / 2;
-    const ry = small ? 8 : 13;
-    const thick = small ? 3 : 5;
-    const base = 48 + 57 * pitch + ry;
-    const height = base + ry + (small ? 108 : 90);
-    const centres = [.11, .43, .66, .89].map((f) => f * w);
+    const ry = small ? 11 : 16;
+    const thick = small ? 4 : 5;
+    const coinsIn = (i) => Math.round(debt[i] / 2);
+    const base = 48 + Math.max(...pair.map(coinsIn)) * pitch + ry;
+    const height = base + ry + 76;
 
-    const stacks = years.map((d, i) => {
-      const cx = centres[i];
-      const [side, top] = i === years.length - 1 ? ['#A3420F', '#D9824F'] : ['#3E4C86', '#7C88B8'];
-      const count = Math.round(d.debt / 2);
+    const stacks = pair.map((i, side) => {
+      const cx = w * [.25, .75][side];
+      const [edge, top] = side ? ['#A3420F', '#D9824F'] : ['#3E4C86', '#7C88B8'];
+      const count = coinsIn(i);
       let coins = '';
       for (let k = 0; k < count; k++) {
         const y = base - k * pitch;
-        coins += `<path d="M${n2(cx - rx)} ${y}v${thick}a${rx} ${ry} 0 0 0 ${stack} 0v${-thick}" fill="${side}" stroke="#fff" stroke-width=".8"/><ellipse cx="${n2(cx)}" cy="${y}" rx="${rx}" ry="${ry}" fill="${top}" stroke="#fff" stroke-width=".8"/>`;
+        coins += `<path d="M${n2(cx - rx)} ${y}v${thick}a${rx} ${ry} 0 0 0 ${stack} 0v${-thick}" fill="${edge}" stroke="#fff" stroke-width=".8"/><ellipse cx="${n2(cx)}" cy="${y}" rx="${rx}" ry="${ry}" fill="${top}" stroke="#fff" stroke-width=".8"/>`;
       }
-      const balance = `${d.balance > 0 ? '+' : '\u2212'}${fmt(Math.abs(d.balance))}%`;
       return coins
-        + text(cx, base - (count - 1) * pitch - ry - 10, `${fmt(d.debt)}%`, `class="n" ${mid}`)
-        + text(cx, base + ry + thick + 24, d.year, `class="m" ${mid}`)
-        + text(cx, base + ry + thick + 48, balance, mid);
+        + text(cx, base - (count - 1) * pitch - ry - 10, `${fmt(debt[i])}%`, `class="n" ${mid}`)
+        + text(cx, base + ry + thick + 24, years[i], `class="m" ${mid}`)
+        + text(cx, base + ry + thick + 48, `budget ${signed(balance[i])}%`, mid);
     }).join('');
 
-    const gapX = (centres[0] + centres[1]) / 2;
-    const breakMark = `<path d="M${n2(gapX - 9)} ${base + 10}l8 -18M${n2(gapX + 1)} ${base + 10}l8 -18" stroke="var(--ink)" stroke-width="2"/>`;
-    const breakText = small
-      ? text(0, height - 6, '2021 and 2022 not in this edition')
-      : ['2021 and 2022', 'not in this', 'edition'].map((t, i) => text(gapX, base - 60 + i * 18, t, mid)).join('');
-
-    el.innerHTML = svg(w, height, 'Four coin stacks: public debt was 113.6% of GDP in 2020, 69.6% in 2023, 60.1% in 2024 and 52.3% in 2025.',
-      stacks + breakMark + breakText
-      + text(w / 2, base + ry + thick + 72, 'Budget balance, % of GDP', mid));
+    el.innerHTML = svg(w, height, `Two coin stacks: public debt was ${pair.map((i) => `${fmt(debt[i])}% of GDP in ${years[i]}`).join(' and ')}.`, stacks);
   };
-  return { el, draw };
+  return draw;
 }
 
 /* 6. Tourism */
@@ -364,53 +397,60 @@ const PARASOL = (() => {
   return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="parasol" viewBox="-10 -10 20 20"><circle r="9.5" fill="#fff"/>${wedges}<circle r="1.4" fill="#14235A"/></symbol></svg>`;
 })();
 
-export function renderTourism(figure) {
-  const { countries, total } = D.tourism;
-  const elsewhere = total - sum(countries.map((c) => c.thousands));
-  const residents = D.population.total2025;
+export function renderTourism(figure, from) {
+  const { years, countries, total } = D.tourism;
+  const [a, b] = span(D.tourism, from);
   const groups = [
-    { name: 'Residents', thousands: residents, color: 'var(--ink)', resident: true },
-    ...countries.map((c) => ({ ...c, color: 'var(--copper)' })),
-    { name: 'Everywhere else', thousands: elsewhere, color: 'var(--malachite)' },
+    ...countries,
+    { name: 'Everywhere else', thousands: total.map((t, i) => t - sum(countries.map((c) => c.thousands[i]))), calculated: true },
   ];
   const el = mount(figure,
-    'One parasol is 10,000 tourist arrivals. The dark dots are residents, one for every 10,000 people.',
-    table(['t-tourism', 'Tourist arrivals in 2025, thousands', ['From', 'Arrivals'], [
-      ...countries.map((c) => [c.name, fmt(c.thousands)]),
-      ['Everywhere else (calculated)', fmt(elsewhere)],
-      ['All arrivals', fmt(total)],
-      ['Residents, for comparison', fmt(residents)],
-    ]]));
+    `One parasol is 10,000 tourist arrivals in ${years[b]}. Copper parasols are the growth since ${years[a]}.`,
+    table(['t-tourism', 'Tourist arrivals, thousands', ['From', years[a], years[b], 'Change'],
+      [...groups, { name: 'All arrivals', thousands: total }].map((g) => [
+        g.calculated ? `${g.name} (calculated)` : g.name, fmt(g.thousands[a]), fmt(g.thousands[b]), signed(g.thousands[b] - g.thousands[a])])]));
 
   el.innerHTML = `${PARASOL}<div class="beach">${groups.map((g) => {
-    const n = Math.round(g.thousands / 10);
+    const before = Math.round(g.thousands[a] / 10);
+    const now = Math.round(g.thousands[b] / 10);
     const spacing = 8.6;
-    const r = spacing * Math.sqrt(n) + 9;
-    const marks = cluster(n, spacing).map(([x, y]) => (g.resident
-      ? `<circle cx="${x}" cy="${y}" r="5.5" fill="currentColor"/>`
-      : `<use href="#parasol" x="${n2(x - 6.25)}" y="${n2(y - 6.25)}" width="12.5" height="12.5"/>`)).join('');
-    return `<figure style="color:${g.color}">${svg(2 * r, 2 * r, `${g.name}: ${fmt(g.thousands)} thousand`, marks, `${n2(-r)} ${n2(-r)} ${n2(2 * r)} ${n2(2 * r)}`)}<figcaption style="color:var(--ink)"><b>${g.name}</b>${fmt(g.thousands)} thousand</figcaption></figure>`;
+    const r = spacing * Math.sqrt(now) + 9;
+    const change = `${signed(g.thousands[b] - g.thousands[a])} since ${years[a]}`;
+    const marks = cluster(now, spacing).map(([x, y], i) =>
+      `<use href="#parasol" x="${n2(x - 6.25)}" y="${n2(y - 6.25)}" width="12.5" height="12.5" style="color:var(--${i < before ? 'ink' : 'copper'})"/>`).join('');
+    return `<figure>${svg(2 * r, 2 * r, `${g.name}: ${fmt(g.thousands[b])} thousand, ${change}`, marks, `${n2(-r)} ${n2(-r)} ${n2(2 * r)} ${n2(2 * r)}`)}<figcaption><b>${g.name}</b>${fmt(g.thousands[b])} thousand<br>${change}</figcaption></figure>`;
   }).join('')}</div>`;
 }
 
 /* 7. Trade */
 
-const withRest = ({ total, partners }) => [...partners, { name: 'All other', value: total - sum(partners.map((p) => p.value)) }];
+function tradeSide({ total, partners }, a, b) {
+  const rest = (i) => total[i] - sum(partners.map((p) => p.value[i]));
+  return {
+    total: total[b],
+    before: total[a],
+    list: [...partners.map((p) => ({ name: p.name, value: p.value[b], before: p.value[a] })),
+      { name: 'All other', value: rest(b), before: rest(a) }],
+  };
+}
 
-export function renderTrade(figure) {
-  const imports = withRest(D.trade.imports);
-  const exports = withRest(D.trade.exports);
-  const rows = (list, total) => list.map((p) => [p.name === 'All other' ? 'All other (calculated)' : p.name, fmt(p.value), `${fmt((p.value / total) * 100)}%`]);
+export function renderTrade(figure, from) {
+  const { years } = D.trade;
+  const [a, b] = span(D.trade, from);
+  const imports = tradeSide(D.trade.imports, a, b);
+  const exports = tradeSide(D.trade.exports, a, b);
+  const rows = ({ list, total, before }, all) => [...list, { name: all, value: total, before }].map((p) => [
+    p.name === 'All other' ? 'All other (calculated)' : p.name, fmt(p.before), fmt(p.value), signed(p.value - p.before), `${fmt((p.value / total) * 100)}%`]);
+  const head = (first) => [first, years[a], years[b], 'Change', `Share of ${years[b]} (calculated)`];
   const el = mount(figure,
-    'Ribbon thickness is the value of goods in € millions, on one scale for imports and exports.',
-    table(['t-trade-in', 'Imports of goods, 2025', ['From', '€ millions', 'Share (calculated)'],
-      [...rows(imports, D.trade.imports.total), ['All imports', fmt(D.trade.imports.total), '100.0%']]],
-    ['t-trade-out', 'Exports of goods, 2025', ['To', '€ millions', 'Share (calculated)'],
-      [...rows(exports, D.trade.exports.total), ['All exports', fmt(D.trade.exports.total), '100.0%']]]));
+    `Ribbon thickness is the value of goods in ${years[b]}, in € millions. The dark bar at each outer end is the thickness in ${years[a]}. The second number is the change.`,
+    table(['t-trade-in', 'Imports of goods, € millions', head('From'), rows(imports, 'All imports')],
+      ['t-trade-out', 'Exports of goods, € millions', head('To'), rows(exports, 'All exports')]));
 
   // Lays out one side: ribbons between labelled outer ends at x0 and a solid bundle at x1.
   const ribbons = ({ list, x0, x1, middle, k, labelX, anchor, color, short }) => {
-    const slots = list.map((p) => Math.max(p.value * k, 36));
+    const slots = list.map((p) => Math.max(p.value * k, p.before * k, 36));
+    const barX = x1 > x0 ? x0 : x0 - 5;
     const gap = 6;
     let outer = middle - (sum(slots) + gap * (list.length - 1)) / 2;
     let inner = middle - (sum(list.map((p) => p.value)) * k) / 2;
@@ -424,15 +464,16 @@ export function renderTrade(figure) {
       const cy = y0 + h / 2;
       const name = short && p.name === 'Ship and aircraft stores' ? 'Ship stores' : p.name;
       return `<path d="M${n2(x0)} ${n2(y0)}C${n2(mx)} ${n2(y0)} ${n2(mx)} ${n2(y1)} ${n2(x1)} ${n2(y1)}V${n2(y1 + h)}C${n2(mx)} ${n2(y1 + h)} ${n2(mx)} ${n2(y0 + h)} ${n2(x0)} ${n2(y0 + h)}Z" ${color(p)}/>`
+        + `<rect x="${n2(barX)}" y="${n2(cy - Math.max(1, (p.before * k) / 2))}" width="5" height="${n2(Math.max(2, p.before * k))}" fill="var(--ink)"/>`
         + text(labelX, cy - 2, name, `${anchor}${p.name === 'Libya' ? ' class="b"' : ''}`)
-        + text(labelX, cy + 14, fmt(p.value), `class="b" ${anchor}`);
+        + text(labelX, cy + 14, `<tspan class="b">${int(p.value)}</tspan> ${signed(p.value - p.before, 0)}`, anchor);
     }).join('');
   };
   const importColor = () => 'fill="var(--ink)" fill-opacity=".55" stroke="var(--patina)"';
   const exportColor = (p) => `fill="var(--${p.name === 'Libya' ? 'copper' : 'malachite'})"`;
   const island = (cx, cy, w) => `<g transform="translate(${n2(cx - w / 2)} ${n2(cy - w * .29)}) scale(${n2(w) / 1000})">${islandPaths('fill="var(--paper)" stroke="var(--paper)" stroke-width="3"')}</g>`;
   const heading = (x, y, label, total, anchor) => text(x, y, `${label} €${fmt(total)}mn`, `class="m" ${anchor}`);
-  const label = 'Goods trade in 2025: imports flow into Cyprus from the left, led by Greece, and exports flow out to the right, led by Libya.';
+  const label = `Goods trade in ${years[b]}: imports flow into Cyprus from the left, led by Greece, and exports flow out to the right, led by Libya. A bar marks each partner's value in ${years[a]}.`;
 
   const draw = (width) => {
     if (width >= 640) {
@@ -442,41 +483,44 @@ export function renderTrade(figure) {
       const isle = Math.min(260, width * .24);
       const column = width < 900 ? 130 : 180;
       const reach = isle / 2 + 10;
-      const k = 170 / D.trade.imports.total;
+      const k = 170 / imports.total;
       el.innerHTML = svg(width, height, label,
-        ribbons({ list: imports, x0: column, x1: cx - reach, middle, k, labelX: column - 8, anchor: end, color: importColor })
-        + ribbons({ list: exports, x0: width - column, x1: cx + reach, middle, k, labelX: width - column + 8, anchor: '', color: exportColor, short: width < 900 })
+        ribbons({ list: imports.list, x0: column, x1: cx - reach, middle, k, labelX: column - 8, anchor: end, color: importColor })
+        + ribbons({ list: exports.list, x0: width - column, x1: cx + reach, middle, k, labelX: width - column + 8, anchor: '', color: exportColor, short: width < 900 })
         + island(cx, middle, isle)
-        + heading(0, 18, 'Imports', D.trade.imports.total, '')
-        + heading(width, 18, 'Exports', D.trade.exports.total, end));
+        + heading(0, 18, 'Imports', imports.total, '')
+        + heading(width, 18, 'Exports', exports.total, end));
       return;
     }
-    const k = 130 / D.trade.imports.total;
+    const k = 130 / imports.total;
     const isle = 92;
     const column = 122;
     const panel = (list) => list.length * 42 + 60;
-    const inHeight = panel(imports);
+    const inHeight = panel(imports.list);
     const outTop = inHeight + 24;
-    const height = outTop + panel(exports);
+    const height = outTop + panel(exports.list);
     const inMiddle = inHeight / 2 + 20;
-    const outMiddle = outTop + panel(exports) / 2 + 20;
+    const outMiddle = outTop + panel(exports.list) / 2 + 20;
     el.innerHTML = svg(width, height, label,
-      ribbons({ list: imports, x0: column, x1: width - isle - 8, middle: inMiddle, k, labelX: column - 8, anchor: end, color: importColor, short: true })
+      ribbons({ list: imports.list, x0: column, x1: width - isle - 8, middle: inMiddle, k, labelX: column - 8, anchor: end, color: importColor, short: true })
       + island(width - isle / 2, inMiddle, isle)
-      + heading(0, 18, 'Imports', D.trade.imports.total, '')
-      + ribbons({ list: exports, x0: width - column, x1: isle + 8, middle: outMiddle, k, labelX: width - column + 8, anchor: '', color: exportColor, short: true })
+      + heading(0, 18, 'Imports', imports.total, '')
+      + ribbons({ list: exports.list, x0: width - column, x1: isle + 8, middle: outMiddle, k, labelX: width - column + 8, anchor: '', color: exportColor, short: true })
       + island(isle / 2, outMiddle, isle)
-      + heading(width, outTop + 18, 'Exports', D.trade.exports.total, end));
+      + heading(width, outTop + 18, 'Exports', exports.total, end));
   };
-  return { el, draw };
+  return draw;
 }
 
 /* 8. Electricity */
 
-export function renderSolar(figure) {
+export function renderSolar(figure, from) {
   const { years, solar, wind, biomass, conventional } = D.electricity;
+  const pair = span(D.electricity, from);
+  const [a, b] = pair;
+  const before = Math.round(solar[a] / 10);
   const el = mount(figure,
-    'One panel is 10 GWh of solar output. The strip shows all electricity produced in 2025.',
+    `One panel is 10 GWh of solar output, and copper panels were added since ${years[a]}. The strips show all electricity produced, on one scale.`,
     table(['t-solar', 'Electricity production, GWh', ['Source', ...years], [
       ['Solar photovoltaic', ...solar.map((v) => fmt(v))],
       ['Wind', ...wind.map((v) => fmt(v))],
@@ -484,67 +528,68 @@ export function renderSolar(figure) {
       ['Conventional fuels', ...conventional.map((v) => fmt(v))],
     ]]));
 
-  const arrays = `<div class="arrays">${years.map((year, i) => {
+  const arrays = `<div class="arrays">${pair.map((i) => {
     const n = Math.round(solar[i] / 10);
     let panels = '';
     for (let k = 0; k < n; k++) {
-      panels += `<g transform="translate(${Math.floor(k / 10) * 25} ${(9 - (k % 10)) * 19}) skewX(-14)"><rect width="21" height="15" fill="var(--ink)"/><path d="M7 0v15M14 0v15M0 7.5h21" stroke="#6F86D6" stroke-width=".8"/></g>`;
+      panels += `<g transform="translate(${Math.floor(k / 10) * 25} ${(9 - (k % 10)) * 19}) skewX(-14)"><rect width="21" height="15" fill="var(--${k < before ? 'ink' : 'copper'})"/><path d="M7 0v15M14 0v15M0 7.5h21" stroke="${k < before ? '#6F86D6' : '#E9A47C'}" stroke-width=".8"/></g>`;
     }
     const w = Math.ceil(n / 10) * 25 + 8;
-    return `<figure>${svg(w, 190, `${year}: ${n} panels for ${fmt(solar[i])} GWh`, panels, `-4 0 ${w} 190`)}<figcaption><b>${fmt(solar[i])} GWh</b>${year}</figcaption></figure>`;
+    return `<figure>${svg(w, 190, `${years[i]}: ${n} panels for ${fmt(solar[i])} GWh`, panels, `-4 0 ${w} 190`)}<figcaption><b>${fmt(solar[i])} GWh</b>${years[i]}</figcaption></figure>`;
   }).join('')}</div>`;
 
-  const last = years.length - 1;
-  const mix = [
-    { name: 'Conventional', value: conventional[last], color: 'var(--ink)' },
-    { name: 'Solar', value: solar[last], color: 'var(--copper)' },
-    { name: 'Wind', value: wind[last], color: 'var(--malachite)' },
-    { name: 'Biomass', value: biomass[last], color: 'var(--verdigris)' },
+  const mix = (i) => [
+    { name: 'Conventional', value: conventional[i], color: 'var(--ink)' },
+    { name: 'Solar', value: solar[i], color: 'var(--copper)' },
+    { name: 'Wind', value: wind[i], color: 'var(--malachite)' },
+    { name: 'Biomass', value: biomass[i], color: 'var(--verdigris)' },
   ];
-  const total = sum(mix.map((m) => m.value));
+  const widest = Math.max(...pair.map((i) => sum(mix(i).map((m) => m.value))));
 
   const draw = (width) => {
-    let x = 0;
-    const strip = mix.map((m, i) => {
-      const w = (m.value / total) * width;
-      const start = x;
-      x += w;
-      const rect = `<rect x="${n2(start)}" y="30" width="${n2(w)}" height="72" fill="${m.color}"/>`;
-      if (i < 2) {
-        return rect + text(start + 8, 60, m.name, 'style="fill:#fff"') + text(start + 8, 84, fmt(m.value), 'class="m" style="fill:#fff"');
-      }
-      const centre = start + w / 2;
-      const drop = i === 2 ? 120 : 146;
-      return rect + `<path d="M${n2(centre)} 102V${drop}" stroke="var(--ink)"/>`
-        + text(Math.min(centre + 2, width), drop + 16, `${m.name} ${fmt(m.value)}`, `class="b" ${end}`);
-    }).join('');
-    el.innerHTML = arrays + svg(width, 168, `Electricity produced in 2025: ${mix.map((m) => `${m.name.toLowerCase()} ${fmt(m.value)} GWh`).join(', ')}.`,
-      text(0, 18, 'Electricity produced in 2025, GWh', 'class="m"') + strip);
+    const strip = (i) => {
+      const parts = mix(i);
+      let x = 0;
+      const shapes = parts.map((m, n) => {
+        const w = (m.value / widest) * width;
+        const start = x;
+        x += w;
+        const rect = `<rect x="${n2(start)}" y="30" width="${n2(w)}" height="64" fill="${m.color}"/>`;
+        // A narrow solar block has no room for its label, so it goes above.
+        if (n === 1 && w < 64) return rect + text(start + w, 18, `Solar ${fmt(m.value)}`, `class="b" ${end}`);
+        if (n < 2) return rect + text(start + 8, 56, m.name, 'style="fill:#fff"') + text(start + 8, 78, fmt(m.value), 'class="m" style="fill:#fff"');
+        const centre = start + w / 2;
+        const drop = n === 2 ? 104 : 124;
+        return rect + `<path d="M${n2(centre)} 94V${drop}" stroke="var(--ink)"/>`
+          + text(centre - 6, drop + 6, `${m.name} ${fmt(m.value)}`, `class="b" ${end}`);
+      }).join('');
+      return svg(width, 144, `Electricity produced in ${years[i]}: ${parts.map((m) => `${m.name.toLowerCase()} ${fmt(m.value)} GWh`).join(', ')}.`,
+        text(0, 18, `${years[i]}, GWh`, 'class="m"') + shapes);
+    };
+    el.innerHTML = arrays + pair.map(strip).join('');
   };
-  return { el, draw };
+  return draw;
 }
 
 /* 9. Water */
 
-export function renderWater(figure) {
+export function renderWater(figure, from) {
   const { years, surface, desalinated, ground } = D.water;
+  const pair = span(D.water, from);
   const el = mount(figure,
     'The height of the water is the volume supplied in a year, in million m³.',
     table(['t-water', 'Sources of water, million m³', ['Year', 'Fresh surface water', 'Desalinated', 'Fresh groundwater'],
       years.map((y, i) => [y, fmt(surface[i]), fmt(desalinated[i]), fmt(ground[i])])]));
 
   const draw = (width) => {
-    const columns = width >= 640 ? 4 : 2;
-    const cell = width / columns;
-    const tank = Math.min(columns === 4 ? 112 : 90, (cell - 20) / 2);
-    const scale = columns === 4 ? 3.2 : 2.2;
-    const tall = 100 * scale;
-    const rowHeight = tall + 92;
-    const pairs = years.map((year, i) => {
-      const x = (i % columns) * cell + (cell - 2 * tank - 8) / 2;
-      const top = Math.floor(i / columns) * rowHeight + 46;
-      const bottom = top + tall;
-      const tanks = [[surface[i], 'var(--ink)', ['Fresh surface', 'water']], [desalinated[i], 'var(--water)', ['Desalinated', 'water']]]
+    const cell = width / 2;
+    const tank = Math.min(140, (cell - 20) / 2);
+    const scale = width >= 560 ? 3.2 : 2.4;
+    const top = 46;
+    const bottom = top + 100 * scale;
+    const tanks = pair.map((i, side) => {
+      const x = side * cell + (cell - 2 * tank - 8) / 2;
+      return [[surface[i], 'var(--ink)', ['Fresh surface', 'water']], [desalinated[i], 'var(--water)', ['Desalinated', 'water']]]
         .map(([v, color, name], j) => {
           const tx = x + j * (tank + 8);
           const level = bottom - v * scale;
@@ -552,13 +597,12 @@ export function renderWater(figure) {
           return `<path d="M${n2(tx)} ${n2(level)}q${n2(q / 2)} -7 ${n2(q)} 0t${n2(q)} 0t${n2(q)} 0t${n2(q)} 0V${bottom}H${n2(tx)}Z" fill="${color}"/>`
             + `<path d="M${n2(tx)} ${top}V${bottom}h${n2(tank)}V${top}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`
             + text(tx + tank / 2, level + 30, fmt(v), `class="n" style="fill:#fff" ${mid}`)
-            + (i === 0 ? name.map((line, k) => text(tx + tank / 2, top - 26 + k * 17, line, `class="b" ${mid}`)).join('') : '');
-        }).join('');
-      return tanks + text(x + tank + 4, bottom + 28, year, `class="m" ${mid}`);
+            + name.map((line, k) => text(tx + tank / 2, top - 26 + k * 17, line, `class="b" ${mid}`)).join('');
+        }).join('') + text(x + tank + 4, bottom + 28, years[i], `class="m" ${mid}`);
     }).join('');
-    el.innerHTML = svg(width, (years.length / columns) * rowHeight, 'Paired water tanks: desalinated water rose from 29.8 to 77.2 million m³ between 2020 and 2024 and passed fresh surface water, which fell to 71.4.', pairs);
+    el.innerHTML = svg(width, bottom + 40, `Paired water tanks. ${pair.map((i) => `${years[i]}: fresh surface water ${fmt(surface[i])}, desalinated ${fmt(desalinated[i])} million m³`).join('. ')}.`, tanks);
   };
-  return { el, draw };
+  return draw;
 }
 
 /* 10. Broadband */
@@ -572,8 +616,9 @@ function mulberry32(seed) {
   };
 }
 
-export function renderBroadband(figure) {
+export function renderBroadband(figure, from) {
   const { years, share } = D.broadband;
+  const pair = span(D.broadband, from);
   const random = mulberry32(2026);
   const order = Array.from({ length: 100 }, (_, i) => i);
   for (let i = order.length - 1; i > 0; i--) {
@@ -585,7 +630,8 @@ export function renderBroadband(figure) {
     table(['t-broadband', 'Households with download speed of 100 Mbit/s or more', ['Year', '% of households'],
       years.map((y, i) => [y, fmt(share[i])])]));
 
-  el.innerHTML = `<div class="blocks">${years.map((year, i) => {
+  el.innerHTML = `<div class="blocks">${pair.map((i) => {
+    const year = years[i];
     const count = Math.round(share[i]);
     const lit = new Set(order.slice(0, count));
     let windows = '';
@@ -649,5 +695,5 @@ ${table(['t-eu', 'EU member states. Education spending is for 2023 (Croatia 2022
     el.innerHTML = svg(width, euRows.length * rowHeight, `Eight measures comparing Cyprus, in copper, with the EU average and ${countries[other]} across the 27 member states.`, rows);
   };
   select.addEventListener('change', () => draw(width));
-  return { el, draw };
+  return draw;
 }
