@@ -12,27 +12,77 @@ A one-page infographic of the CYSTAT report "Cyprus in Figures", 2026 edition. I
 | Page | One hand-written `public/index.html`, no framework |
 | Styles | Plain CSS in `public/styles.css`, with container queries for layout |
 | Code | Browser-native JavaScript modules in `public/js/` |
-| Charts | SVG built from template strings, no chart library |
+| Charts | SVG written as HTML strings, no chart library |
 | Font | Commissioner, self-hosted in `public/assets/` |
 | Hosting | Cloudflare Workers static assets, set up in `wrangler.jsonc`, with no Worker script |
 | Tools | Python 3 (preview), Node 22 or later (checks, and `npx wrangler`) |
 
 There is no build step, `package.json`, dependency, environment variable, test suite or CI. What is in `public/` is exactly what goes live. Keep it that way: solve problems with the platform before reaching for a package.
 
-## Where things are
+## Architecture
 
-| File in `public/` | Holds |
-|---|---|
-| `index.html` | All headlines, text, source links and the section navigation |
-| `js/tables.js` | Rows extracted from the PDF by a one-off script (not kept) |
-| `js/data.js` | Numbers for the large charts, typed from the PDF |
-| `js/charts.js` | Large charts |
-| `js/pictures.js` | Small charts made of repeated icons |
-| `js/lib.js` | Shared helpers: number formats, tables, SVG, and `span()`, which picks the two years |
-| `js/map.js` | Generated island outline and district borders; the formula from longitude and latitude is in its header |
-| `js/main.js` | Connects each figure `id` to its render function, plus the year switch and navigation |
+Everything runs in the reader's browser. Cloudflare only sends files, and nothing calls an API: the data ships inside the JavaScript.
+
+```mermaid
+flowchart LR
+  pdf["Report PDF in source/"] -->|"script or by hand, once"| data["tables.js, data.js"]
+  osm["OpenStreetMap outline"] -->|"script, once"| map["map.js"]
+  data --> lib["lib.js helpers"]
+  map --> lib
+  lib --> draw["charts.js, pictures.js"]
+  data --> draw
+  map --> draw
+  draw --> main["main.js"]
+  main -->|"fills each figure"| html["index.html"]
+  css["styles.css"] --> html
+  html -->|"npx wrangler deploy"| cf["Cloudflare"]
+```
+
+### Layers
+
+Imports go one way, from data to drawing to `main.js`. All files are in `public/`.
+
+| Layer | File | Job |
+|---|---|---|
+| Content | `index.html` | All headlines, text, source links and the section navigation. Each chart is an empty `<figure>` with a `.fallback` sentence, so the page still reads without JavaScript |
+| Data | `js/tables.js` | Report rows extracted from the PDF by a one-off script (not kept) |
+| | `js/data.js` | Numbers for the large charts, typed from the PDF |
+| | `js/map.js` | Generated island outline and district borders. The formula from longitude and latitude is in its header |
+| Helpers | `js/lib.js` | Number formats, SVG and table markup, and `span()`, which picks the two years to compare |
+| Drawing | `js/charts.js` | Large charts, and the opening dot map |
+| | `js/pictures.js` | Small charts made of repeated icons. The icons are in `ICONS` at the top |
+| Control | `js/main.js` | Page-wide behaviour: year switch, resizing and navigation |
+| Styles | `styles.css` | Colour variables, layout, and which year's text is visible |
 
 `source/` is gitignored and exists only on the owner's machine. It holds the report PDF and the press release.
+
+### How a chart is drawn
+
+A render function takes `(figure, from)`, where `from` is 2024 or 2020, and writes HTML strings into the figure. There are two kinds:
+
+- **Scales with CSS:** the function writes the finished SVG. Most of `pictures.js` works this way.
+- **Depends on width:** the function returns `draw(width)`. A `ResizeObserver` in `main.js` calls it whenever the width changes, so one SVG unit stays one CSS pixel and labels never shrink. Most of `charts.js` works this way.
+
+`renderHero` is the exception. It creates its 997 dots once and returns `show(view, from)`, which moves them with CSS transforms.
+
+### How the year switch works
+
+The selected radio button in `#compare` is the only page-wide state. The opening map's grouping and the EU country picker are controls inside their own figures. On a change, `main.js`:
+
+1. sets `data-from` on `<html>`, and CSS then hides the `.y2020` or `.y2024` text;
+2. calls every render function in `comparing` again, keeping open tables open;
+3. scrolls so the section being read stays in place, and announces the change to screen readers.
+
+`span()` handles gaps in the report. If a section's latest year is the selected one, it compares with the year before. If its data starts later than the selected year, it uses the first year it has.
+
+### Layout and navigation
+
+- Sections respond to the width of the `page` container, not the window, because the side navigation takes up part of the window.
+- `#sections` is one element with two forms: a sticky column from 1200 px up, and below that a native popover opened from the top bar. An `IntersectionObserver` marks the current section and updates the counters.
+
+### Hosting
+
+`npx wrangler deploy` uploads `public/` as static assets and attaches `cyprus.nonicorp.com`. Browsers recheck every file on each visit, so a deploy shows up without renaming files or clearing a cache.
 
 ## Making an update
 
@@ -82,7 +132,7 @@ Text that depends on the comparison year has two versions, `class="y2024"` and `
 
 1. A `<section>` in `index.html` with an `id`, `tabindex="-1"`, both year versions of the text, a `<figure id="f-...">` with a `.fallback` sentence, and a source link. Copy `#homes` as the pattern.
 2. A link in the `#sections` navigation, in page order.
-3. A render function in `pictures.js` or `charts.js`. It takes `(figure, from)`. If the drawing depends on width, return a `draw(width)` function and `main.js` will call it on resize.
+3. A render function in `pictures.js` or `charts.js`. See "How a chart is drawn".
 4. An entry in `main.js`: in `comparing` if it follows the year switch, otherwise with the figures drawn once.
 5. The totals typed in `index.html`: `/35`, `of 35 sections`, and "34 more pictures" in two `<meta>` tags. The first line of this file has the count too.
 
