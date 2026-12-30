@@ -1,6 +1,6 @@
 // Shared by charts.js and pictures.js: number formats, SVG and table markup, and choosing the years.
 import { tables } from './tables.js';
-import { districts } from './map.js';
+import { outline } from './map.js';
 
 export const fmt = (v, digits = 1) => v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 export const int = (v) => fmt(v, 0);
@@ -75,4 +75,4 @@ export function cluster(n, spacing) {
   });
 }
 
-export const islandPaths = (attrs = '') => Object.values(districts).map((d) => `<path d="${d}" ${attrs}/>`).join('');
+export const islandPath = (attrs = '') => `<path d="${outline}" ${attrs}/>`;

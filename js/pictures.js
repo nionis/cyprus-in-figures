@@ -1,6 +1,6 @@
 // The simple pictures: rows of countable things, read from tables.js. One render function per
 // figure, called as render(figure, from) and following the same rules as charts.js.
-import { cluster, compared, fmt, int, islandPaths, mid, mount, n2, row, signed, span, sum, svg, table, text, whole, yearLabel } from './lib.js';
+import { cluster, compared, fmt, int, islandPath, mid, mount, n2, row, signed, span, sum, svg, table, text, whole, yearLabel } from './lib.js';
 import { stations, tables } from './tables.js';
 
 const line = 'fill="none" stroke="currentColor"';
@@ -100,7 +100,7 @@ function shares(figure, from, { key, parts, icon, one, big, percent = false, ext
 const VIEW = [-60, 40, 1080, 660];
 const place = (x, y) => `left:${n2(((x - VIEW[0]) / VIEW[2]) * 100)}%;top:${n2(((y - VIEW[1]) / VIEW[3]) * 100)}%`;
 const isle = (label, marks, labels) => `<div class="isle"><svg viewBox="${VIEW.join(' ')}" role="img" aria-label="${label}">${
-  islandPaths('fill="var(--paper)" stroke="var(--paper)" stroke-width="1.5"')}${marks}</svg>${labels}</div>`;
+  islandPath('fill="var(--paper)" stroke="var(--paper)" stroke-width="1.5"')}${marks}</svg>${labels}</div>`;
 
 export function renderBrief(figure) {
   const ruler = (d) => `<path d="${d}" stroke="var(--ink)" stroke-width="2.5" fill="none"/>`;

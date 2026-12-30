@@ -2,7 +2,8 @@
 // year with `from`, and when the picture depends on the container width returns draw(width).
 import * as D from './data.js';
 import { euPopulation, nights } from './tables.js';
-import { cluster, compared, end, fmt, int, islandPaths, mid, mount, n2, signed, span, sum, svg, table, text } from './lib.js';
+import { cluster, compared, end, fmt, int, islandPath, mid, mount, n2, signed, span, sum, svg, table, text } from './lib.js';
+import { borders } from './map.js';
 
 /* Hero */
 
@@ -21,7 +22,7 @@ export function views(from) {
         name: d.name,
         dots: [374, 60, 168, 284, 111][i], // largest remainder, so they add to 997
         value: `${fmt(d.thousands[b])}<span class="unit"> thousand</span>, ${signed(d.thousands[b] - d.thousands[a])}`,
-        at: [[414, 355], [713, 360], [543, 400], [300, 468], [110, 438]][i],
+        at: [[414, 355], [713, 350], [539, 409], [300, 468], [110, 438]][i],
         over: i < 2,
       })),
     },
@@ -70,7 +71,7 @@ export function renderHero(figure) {
     `<circle class="dot" r="2.7" style="--delay:${Math.round((i / TOTAL_DOTS) * 200)}ms"/>`).join('');
 
   figure.innerHTML = `<div class="map">
-<svg viewBox="0 0 1000 600" role="img" aria-label="Map of Cyprus with 997 dots, one for every thousand people, clustered by district. Lefkosia has the most."><g class="island">${islandPaths()}</g><g>${dots}</g></svg>
+<svg viewBox="0 0 1000 600" role="img" aria-label="Map of Cyprus with 997 dots, one for every thousand people, clustered by district. Lefkosia has the most."><g class="island">${islandPath()}<path class="borders" d="${borders}"/></g><g>${dots}</g></svg>
 <div class="labels" aria-hidden="true"></div></div>
 <fieldset><legend class="sr">Group the dots by</legend>${[['where', 'Where they live'], ['age', 'How old they are'], ['sex', 'Women and men'], ['new', '']]
     .map(([value, label], i) => `<label><input type="radio" name="view" value="${value}"${i ? '' : ' checked'}><span>${label}</span></label>`).join('')}</fieldset>
@@ -147,7 +148,7 @@ export function renderMigration(figure, from) {
   el.innerHTML = `<div class="pair">${pair.map((i) => {
     const here = cluster(Math.round(natural[i] / 100), 9).map(([x, y]) => `<circle cx="${n2(440 + x)}" cy="${n2(380 + y)}" r="6" fill="var(--ink)"/>`).join('');
     return `<div><p class="year">${years[i]}</p><div class="isle"><svg viewBox="0 0 1040 620" role="img" aria-label="${years[i]}: net migration of ${int(net[i])} people, and ${int(natural[i])} more births than deaths.">
-${islandPaths('fill="var(--patina)" stroke="var(--patina)" stroke-width="1.5"')}${here}${arrivals(Math.round(net[i] / 100))}</svg>
+${islandPath('fill="var(--patina)" stroke="var(--patina)" stroke-width="1.5"')}${here}${arrivals(Math.round(net[i] / 100))}</svg>
 <div class="label" style="left:42%;top:52%;transform:translate(-50%,-100%)"><b>${int(natural[i])}</b>more births than deaths</div>
 <div class="label" style="left:47%;top:80%;color:var(--copper)"><b>${int(net[i])}</b>net migration</div></div></div>`;
   }).join('')}</div>`;
@@ -423,7 +424,7 @@ export function renderTrade(figure, from) {
   };
   const importColor = () => 'fill="var(--ink)" fill-opacity=".55" stroke="var(--patina)"';
   const exportColor = (p) => `fill="var(--${p.name === 'Libya' ? 'copper' : 'malachite'})"`;
-  const island = (cx, cy, w) => `<g transform="translate(${n2(cx - w / 2)} ${n2(cy - w * .29)}) scale(${n2(w) / 1000})">${islandPaths('fill="var(--paper)" stroke="var(--paper)" stroke-width="3"')}</g>`;
+  const island = (cx, cy, w) => `<g transform="translate(${n2(cx - w / 2)} ${n2(cy - w * .29)}) scale(${n2(w) / 1000})">${islandPath('fill="var(--paper)" stroke="var(--paper)" stroke-width="3"')}</g>`;
   const heading = (x, y, label, total, anchor) => text(x, y, `${label} €${fmt(total)}mn`, `class="m" ${anchor}`);
   const label = `Goods trade in ${years[b]}: imports flow into Cyprus from the left, led by Greece, and exports flow out to the right, led by Libya. A bar marks each partner's value in ${years[a]}.`;
 

@@ -148,6 +148,7 @@ tbody th { font-weight: 500; }
 .map { position: relative; }
 .map svg { width: 100%; height: auto; overflow: visible; }
 .island { fill: var(--paper); stroke: var(--verdigris); stroke-width: 1; transition: opacity 700ms ease-in-out; }
+.borders { fill: none; }
 .map[data-view]:not([data-view="where"]) .island { opacity: 0; }
 .dot { fill: var(--ink); transition: transform 700ms ease-in-out var(--delay), fill 700ms; }
 .map[data-view="new"] .dot.added { fill: var(--copper); }

@@ -16,5 +16,5 @@ The large charts are drawn in `js/charts.js` and the rows of icons in `js/pictur
 ## Credits
 
 - Data: Statistical Service of Cyprus (CYSTAT), Cyprus in Figures 2026. This is an independent site, not run by CYSTAT.
-- District map: © OpenStreetMap contributors, via [geoBoundaries](https://www.geoboundaries.org/), ODbL.
+- Map: © OpenStreetMap contributors, ODbL, with district borders via [geoBoundaries](https://www.geoboundaries.org/).
 - Typeface: Commissioner, SIL Open Font License 1.1 (`assets/OFL.txt`).
