@@ -1,58 +1,8 @@
 // One render function per figure. A render function fills its <figure>, comparing the latest
 // year with `from`, and when the picture depends on the container width returns draw(width).
 import * as D from './data.js';
-import { districts } from './map.js';
-
-const fmt = (v, digits = 1) => v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
-const int = (v) => fmt(v, 0);
-const sum = (list) => list.reduce((a, b) => a + b, 0);
-const n2 = (v) => Math.round(v * 100) / 100;
-const signed = (v, digits = 1) => {
-  const size = fmt(Math.abs(v), digits);
-  return Number(size.replaceAll(',', '')) === 0 ? size : `${v > 0 ? '+' : '\u2212'}${size}`;
-};
-
-/** Indexes of the two years to compare. A section whose latest year is `from` compares with the year before. */
-export function span({ years }, from) {
-  const last = years.length - 1;
-  const first = years.indexOf(from);
-  return [first < last ? first : last - 1, last];
-}
-
-export function svg(width, height, label, inner, viewBox = `0 0 ${width} ${height}`) {
-  return `<svg width="${n2(width)}" height="${n2(height)}" viewBox="${viewBox}" role="img" aria-label="${label}">${inner}</svg>`;
-}
-
-const text = (x, y, content, attrs = '') => `<text x="${n2(x)}" y="${n2(y)}" ${attrs}>${content}</text>`;
-const mid = 'text-anchor="middle"';
-const end = 'text-anchor="end"';
-
-const tableHtml = (id, caption, head, rows) => `<div class="table-wrap" tabindex="0" role="region" aria-labelledby="${id}-caption"><table>
-<caption id="${id}-caption">${caption}</caption>
-<thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead>
-<tbody>${rows.map(([first, ...rest]) => `<tr><th scope="row">${first}</th>${rest.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>
-</table></div>`;
-
-/** One "Show the numbers" disclosure holding a table for each [id, caption, head, rows]. */
-export function table(...tables) {
-  return `<details><summary>Show the numbers</summary>${tables.map((t) => tableHtml(...t)).join('')}</details>`;
-}
-
-function mount(figure, key, details) {
-  figure.innerHTML = `<div class="chart"></div><p class="key">${key}</p>${details}`;
-  return figure.firstElementChild;
-}
-
-/** Sunflower packing: n points around (0,0). */
-export function cluster(n, spacing) {
-  return Array.from({ length: n }, (_, i) => {
-    const r = spacing * Math.sqrt(i + .5);
-    const t = i * 2.399963;
-    return [n2(r * Math.cos(t)), n2(r * Math.sin(t))];
-  });
-}
-
-const islandPaths = (attrs = '') => Object.values(districts).map((d) => `<path d="${d}" ${attrs}/>`).join('');
+import { euPopulation, nights } from './tables.js';
+import { cluster, compared, end, fmt, int, islandPaths, mid, mount, n2, signed, span, sum, svg, table, text } from './lib.js';
 
 /* Hero */
 
@@ -111,7 +61,7 @@ function heroTable(from) {
     row('Women', P.women),
     row('Men', P.men),
     ...P.ages.map((g) => row(`Aged ${g.name}`, g.share, '%')),
-  ]]);
+  ]], compared('people', from));
 }
 
 /** Builds the dot map once and returns show(viewName, from), which regroups it. */
@@ -163,7 +113,7 @@ export function renderHero(figure) {
   };
 }
 
-/* 1. Migration */
+/* Migration */
 
 function arrivals(count) {
   return Array.from({ length: count }, (_, i) => {
@@ -193,7 +143,7 @@ export function renderMigration(figure, from) {
       row('Deaths', deaths),
       row('Births minus deaths (calculated)', natural),
       row('Net migration', net),
-    ]]));
+    ]], compared('growth', from)));
   el.innerHTML = `<div class="pair">${pair.map((i) => {
     const here = cluster(Math.round(natural[i] / 100), 9).map(([x, y]) => `<circle cx="${n2(440 + x)}" cy="${n2(380 + y)}" r="6" fill="var(--ink)"/>`).join('');
     return `<div><p class="year">${years[i]}</p><div class="isle"><svg viewBox="0 0 1040 620" role="img" aria-label="${years[i]}: net migration of ${int(net[i])} people, and ${int(natural[i])} more births than deaths.">
@@ -203,7 +153,7 @@ ${islandPaths('fill="var(--patina)" stroke="var(--patina)" stroke-width="1.5"')}
   }).join('')}</div>`;
 }
 
-/* 2. Temperature */
+/* Temperature */
 
 export function renderSun(figure) {
   const { months, actual, normal, year, yearNormal } = D.temperature;
@@ -214,7 +164,8 @@ export function renderSun(figure) {
     table(['t-sun', 'Mean daily maximum temperature, °C', ['Month', '2025', 'Normal 1961 to 2010', 'Difference'], [
       ...months.map((m, i) => [m, fmt(actual[i]), fmt(normal[i]), degrees(diffs[i])]),
       ['Year', fmt(year), fmt(yearNormal), degrees(year - yearNormal)],
-    ]]));
+    ]], ['t-nights', 'Mean daily minimum temperature, °C', ['Month', '2025', 'Normal 1961 to 2010', 'Difference'],
+      months.map((m, i) => [m, fmt(nights.actual[i]), fmt(nights.normal[i]), degrees(nights.actual[i] - nights.normal[i])])]));
 
   const draw = (width) => {
     const small = width < 640;
@@ -248,7 +199,7 @@ export function renderSun(figure) {
   return draw;
 }
 
-/* 3. Industries */
+/* Industries */
 
 function spread(ys, gap, max) {
   const order = ys.map((_, i) => i).sort((a, b) => ys[a] - ys[b]);
@@ -269,7 +220,7 @@ export function renderIndustries(figure, from) {
   const el = mount(figure,
     'Each line is one industry. Its ends are gross value added at current prices, in € millions.',
     table(['t-industries', 'Gross value added, € millions', ['Industry', years[a], years[b], 'Change (calculated)', `Share of ${years[b]} total (calculated)`],
-      rows.map((r) => [r.name, fmt(r.from), fmt(r.to), `${signed((r.to / r.from - 1) * 100)}%`, `${fmt((r.to / total[b]) * 100)}%`])]));
+      rows.map((r) => [r.name, fmt(r.from), fmt(r.to), `${signed((r.to / r.from - 1) * 100)}%`, `${fmt((r.to / total[b]) * 100)}%`])], compared('activity', from)));
 
   const draw = (width) => {
     const small = width < 640;
@@ -296,7 +247,7 @@ ${text(x1 + 13, right[i] + 5, `${small ? r.short : r.name} ${int(r.to)}`, r.tone
   return draw;
 }
 
-/* 4. Prices */
+/* Prices */
 
 export function renderReceipt(figure, from) {
   const { years, all } = D.prices;
@@ -306,7 +257,7 @@ export function renderReceipt(figure, from) {
   const el = mount(figure,
     `Each bar starts at €100. Copper costs more than in ${years[a]}, green costs less.`,
     table(['t-receipt', `Price in ${years[b]} of what cost €100 in ${years[a]} (calculated)`, ['Item', '€'],
-      [...items, all].map((i) => [i.name, fmt(price(i), 2)])]));
+      [...items, all].map((i) => [i.name, fmt(price(i), 2)])], compared('inflation', from), compared('hicp', from)));
 
   const draw = (width) => {
     const w = Math.min(width, 640);
@@ -344,7 +295,7 @@ export function renderReceipt(figure, from) {
   return draw;
 }
 
-/* 5. Debt */
+/* Debt */
 
 export function renderDebt(figure, from) {
   const { years, debt, balance } = D.debt;
@@ -352,7 +303,7 @@ export function renderDebt(figure, from) {
   const el = mount(figure,
     `One coin is 2% of GDP. The copper stack is ${years[pair[1]]}.`,
     table(['t-debt', 'General government, % of GDP', ['Year', 'Gross debt', 'Budget balance'],
-      years.map((y, i) => [y, fmt(debt[i]), signed(balance[i])])]));
+      years.map((y, i) => [y, fmt(debt[i]), signed(balance[i])])], compared('budget', from)));
 
   const draw = (width) => {
     const small = width < 640;
@@ -386,7 +337,7 @@ export function renderDebt(figure, from) {
   return draw;
 }
 
-/* 6. Tourism */
+/* Tourism */
 
 const PARASOL = (() => {
   const q = (t) => `${n2(9.5 * Math.cos(t))} ${n2(9.5 * Math.sin(t))}`;
@@ -408,7 +359,7 @@ export function renderTourism(figure, from) {
     `One parasol is 10,000 tourist arrivals in ${years[b]}. Copper parasols are the growth since ${years[a]}.`,
     table(['t-tourism', 'Tourist arrivals, thousands', ['From', years[a], years[b], 'Change'],
       [...groups, { name: 'All arrivals', thousands: total }].map((g) => [
-        g.calculated ? `${g.name} (calculated)` : g.name, fmt(g.thousands[a]), fmt(g.thousands[b]), signed(g.thousands[b] - g.thousands[a])])]));
+        g.calculated ? `${g.name} (calculated)` : g.name, fmt(g.thousands[a]), fmt(g.thousands[b]), signed(g.thousands[b] - g.thousands[a])])], compared('travel', from), compared('flights', from)));
 
   el.innerHTML = `${PARASOL}<div class="beach">${groups.map((g) => {
     const before = Math.round(g.thousands[a] / 10);
@@ -422,7 +373,7 @@ export function renderTourism(figure, from) {
   }).join('')}</div>`;
 }
 
-/* 7. Trade */
+/* Trade */
 
 function tradeSide({ total, partners }, a, b) {
   const rest = (i) => total[i] - sum(partners.map((p) => p.value[i]));
@@ -445,7 +396,8 @@ export function renderTrade(figure, from) {
   const el = mount(figure,
     `Ribbon thickness is the value of goods in ${years[b]}, in € millions. The dark bar at each outer end is the thickness in ${years[a]}. The second number is the change.`,
     table(['t-trade-in', 'Imports of goods, € millions', head('From'), rows(imports, 'All imports')],
-      ['t-trade-out', 'Exports of goods, € millions', head('To'), rows(exports, 'All exports')]));
+      ['t-trade-out', 'Exports of goods, € millions', head('To'), rows(exports, 'All exports')],
+      compared('importsfrom', from), compared('exportsto', from)));
 
   // Lays out one side: ribbons between labelled outer ends at x0 and a solid bundle at x1.
   const ribbons = ({ list, x0, x1, middle, k, labelX, anchor, color, short }) => {
@@ -512,7 +464,7 @@ export function renderTrade(figure, from) {
   return draw;
 }
 
-/* 8. Electricity */
+/* Electricity */
 
 export function renderSolar(figure, from) {
   const { years, solar, wind, biomass, conventional } = D.electricity;
@@ -526,7 +478,7 @@ export function renderSolar(figure, from) {
       ['Wind', ...wind.map((v) => fmt(v))],
       ['Biomass', ...biomass.map((v) => fmt(v))],
       ['Conventional fuels', ...conventional.map((v) => fmt(v))],
-    ]]));
+    ]], compared('fuel', from)));
 
   const arrays = `<div class="arrays">${pair.map((i) => {
     const n = Math.round(solar[i] / 10);
@@ -571,7 +523,7 @@ export function renderSolar(figure, from) {
   return draw;
 }
 
-/* 9. Water */
+/* Water */
 
 export function renderWater(figure, from) {
   const { years, surface, desalinated, ground } = D.water;
@@ -605,7 +557,7 @@ export function renderWater(figure, from) {
   return draw;
 }
 
-/* 10. Broadband */
+/* Broadband */
 
 function mulberry32(seed) {
   return () => {
@@ -628,7 +580,7 @@ export function renderBroadband(figure, from) {
   const el = mount(figure,
     'One window is 1% of households. A lit window is a home with 100 Mbit/s or faster.',
     table(['t-broadband', 'Households with download speed of 100 Mbit/s or more', ['Year', '% of households'],
-      years.map((y, i) => [y, fmt(share[i])])]));
+      years.map((y, i) => [y, fmt(share[i])])], compared('connected', from), compared('online', from)));
 
   el.innerHTML = `<div class="blocks">${pair.map((i) => {
     const year = years[i];
@@ -642,9 +594,11 @@ export function renderBroadband(figure, from) {
   }).join('')}</div>`;
 }
 
-/* 11. EU */
+/* EU */
 
-const EU_SHORT = ['Population change per 1,000', 'Employment %', 'Unemployment %', 'Output per worker, EU=100', 'Adults in learning %', 'Education spending % GDP', 'Upper secondary %', 'Internet users %'];
+const EU_SHORT = ['Population change per 1,000', 'Employment %', 'Unemployment %', 'Output per worker, EU=100', 'Adults in learning %', 'Education spending % GDP', 'Upper secondary %', 'Internet users %', 'Businesses online %'];
+
+const EU_POPULATION = 451285; // thousands, 1 January 2025, page 38
 
 export function renderEu(figure) {
   const { countries, euRows } = D;
@@ -654,9 +608,9 @@ export function renderEu(figure) {
     .map((c, i) => (i === cyprus ? '' : `<option value="${i}"${c === 'Greece' ? ' selected' : ''}>${c}</option>`)).join('')}</select></label>
 <div class="chart"></div>
 <p class="key">One tick is one EU country. Each row has its own scale, from the lowest value to the highest.</p>
-${table(['t-eu', 'EU member states. Education spending is for 2023 (Croatia 2022), all else for 2025.', ['Country', ...EU_SHORT], [
-    ['EU-27', ...euRows.map((r) => show(r.eu))],
-    ...countries.map((c, i) => [c, ...euRows.map((r) => show(r.values[i]))]),
+${table(['t-eu', 'EU member states. Education spending is for 2023 (Croatia 2022), all else for 2025.', ['Country', 'Population, thousands', ...EU_SHORT], [
+    ['EU-27', int(EU_POPULATION), ...euRows.map((r) => show(r.eu))],
+    ...countries.map((c, i) => [c, int(euPopulation[i]), ...euRows.map((r) => show(r.values[i]))]),
   ]])}`;
   const select = figure.querySelector('select');
   const el = figure.querySelector('.chart');
@@ -692,7 +646,7 @@ ${table(['t-eu', 'EU member states. Education spending is for 2023 (Croatia 2022
         + tag(theirs === null ? width / 2 : x(theirs), axis + 32, `${countries[other]}${theirs === null ? ': no figure' : ` ${fmt(theirs)}`}`, 'var(--ink)')
         + tag(x(row.eu), axis + 50, `EU ${fmt(row.eu)}`, 'var(--ink)');
     }).join('');
-    el.innerHTML = svg(width, euRows.length * rowHeight, `Eight measures comparing Cyprus, in copper, with the EU average and ${countries[other]} across the 27 member states.`, rows);
+    el.innerHTML = svg(width, euRows.length * rowHeight, `Nine measures comparing Cyprus, in copper, with the EU average and ${countries[other]} across the 27 member states.`, rows);
   };
   select.addEventListener('change', () => draw(width));
   return draw;

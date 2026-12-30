@@ -1,23 +1,48 @@
 import * as charts from './charts.js';
+import * as pictures from './pictures.js';
 
 const byId = (id) => document.getElementById(id);
 const compare = byId('compare');
 const hero = byId('f-hero');
 const showHero = charts.renderHero(hero);
 
-// These redraw when the comparison year changes. Temperature and the EU tables cover one year only.
+// These redraw when the comparison year changes.
 const comparing = {
   'f-migration': charts.renderMigration,
-  'f-industries': charts.renderIndustries,
+  'f-life': pictures.renderLife,
+  'f-weddings': pictures.renderWeddings,
+  'f-bills': pictures.renderBills,
+  'f-health': pictures.renderHealth,
+  'f-students': pictures.renderStudents,
+  'f-prison': pictures.renderPrison,
+  'f-unemployment': pictures.renderUnemployment,
+  'f-workers': pictures.renderWorkers,
   'f-receipt': charts.renderReceipt,
+  'f-gdp': pictures.renderGdp,
+  'f-industries': charts.renderIndustries,
   'f-debt': charts.renderDebt,
-  'f-tourism': charts.renderTourism,
+  'f-balance': pictures.renderBalance,
   'f-trade': charts.renderTrade,
+  'f-cargo': pictures.renderCargo,
+  'f-made': pictures.renderMade,
+  'f-tourism': charts.renderTourism,
+  'f-trips': pictures.renderTrips,
+  'f-homes': pictures.renderHomes,
+  'f-harvest': pictures.renderHarvest,
+  'f-cars': pictures.renderCars,
   'f-solar': charts.renderSolar,
+  'f-power': pictures.renderPower,
   'f-water': charts.renderWater,
+  'f-emissions': pictures.renderEmissions,
+  'f-waste': pictures.renderWaste,
+  'f-research': pictures.renderResearch,
+  'f-innovation': pictures.renderInnovation,
   'f-broadband': charts.renderBroadband,
 };
 
+// These cover one year only, so they are drawn once.
+pictures.renderBrief(byId('f-brief'));
+pictures.renderStations(byId('f-stations'));
 const draws = new Map([
   [byId('f-sun'), charts.renderSun(byId('f-sun'))],
   [byId('f-eu'), charts.renderEu(byId('f-eu'))],
@@ -66,3 +91,28 @@ const observer = new ResizeObserver((entries) => {
   }
 });
 for (const figure of draws.keys()) observer.observe(figure);
+
+// Side navigation: mark the section that crosses the middle of the screen.
+const rail = byId('sections');
+const links = [...rail.querySelectorAll('a')];
+const places = document.querySelectorAll('.place');
+let current;
+
+const showCurrent = () => {
+  if (current) rail.scrollTop = current.offsetTop - rail.clientHeight / 2;
+};
+const spy = new IntersectionObserver((entries) => {
+  const seen = entries.find((entry) => entry.isIntersecting);
+  if (!seen) return;
+  current?.removeAttribute('aria-current');
+  current = links.find((link) => link.hash === `#${seen.target.id}`);
+  current.setAttribute('aria-current', 'true');
+  for (const place of places) place.textContent = links.indexOf(current) + 1;
+  showCurrent();
+}, { rootMargin: '-50% 0px -50% 0px' });
+for (const link of links) spy.observe(document.querySelector(link.hash));
+
+rail.addEventListener('toggle', showCurrent);
+rail.addEventListener('click', (event) => {
+  if (event.target.closest('a') && rail.matches(':popover-open')) rail.hidePopover();
+});

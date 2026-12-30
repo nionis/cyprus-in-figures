@@ -2,6 +2,8 @@
 // `page` is the printed page number (PDF page = page + 2). Values not listed here are calculated.
 // Every list of values follows the `years` of its own section; the last year is the latest published.
 
+import { euFirms } from './tables.js';
+
 export const PDF = 'https://library.cystat.gov.cy/NEW/CYPRUS_IN_FIGURES-2026-EN-291226.pdf';
 
 export const population = {
@@ -170,4 +172,5 @@ export const euRows = [
     values: [84.7, 87.1, 89.3, 97.6, 88.8, 89.8, 79.4, 83.3, 82.3, 90.4, 77.5, 96.2, 86.8, 95.4, 87.4, 85.9, 94.3, 78.7, 89.1, 85.5, 92.1, 89.9, 82.8, 90.7, 89.1, 80.4, 90.2] },
   { id: 'internet', page: 41, label: 'Regular internet users, 2025', unit: '%', eu: 92.7,
     values: [92.1, 95.6, 86.5, 85.9, 93.6, 93.2, 98.3, 93.6, 96.9, 93.4, 93.6, 88.8, 90.6, 99.7, 89.1, 93.8, 88.6, 96.9, 95.9, 99.4, 88.9, 88.4, 92.4, 91.5, 90.7, 95.4, 97.5] },
+  { id: 'firms', page: 41, label: 'Businesses with internet access, 2025', unit: '%', eu: 99.0, values: euFirms },
 ];
