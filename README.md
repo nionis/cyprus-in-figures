@@ -3,8 +3,6 @@
 A static infographic of the Statistical Service of Cyprus publication
 [Cyprus in Figures 2026](https://library.cystat.gov.cy/NEW/CYPRUS_IN_FIGURES-2026-EN-291226.pdf).
 
-Live: <https://nionis.github.io/cyprus-in-figures/>
-
 No build step and no dependencies. To preview:
 
     python3 -m http.server
