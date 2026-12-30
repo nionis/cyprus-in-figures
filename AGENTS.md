@@ -143,7 +143,7 @@ Text that depends on the comparison year has two versions, `class="y2024"` and `
 3. Update the PDF address in `data.js` and in every source link in `index.html`, and the press release link in the footer.
 4. Update the edition and years in the title, `<meta>` tags, top bar, footer and README. If the comparison years change, also update the radio buttons, `data-from`, and the `y2024` and `y2020` classes in HTML and CSS.
 5. Rewrite the headlines from the new numbers. Do not assume that last year's story still holds.
-6. Remake `assets/og.png`, the 1200 x 630 link preview. It is a still image of the opening headline and dot map.
+6. Remake `assets/og.png`, the 1200 x 630 link preview. It is a still image of the opening headline and dot map. Then raise the `?v=` number on both image addresses in `index.html`, because social platforms cache the image by its address. Keep the bottom left free of text: X covers it with the page title.
 
 ## Checks
 
