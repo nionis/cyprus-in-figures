@@ -157,6 +157,8 @@ tbody th { font-weight: 500; }
 .hero-text { position: relative; z-index: 1; }
 .hero-text h1 { max-width: 9em; }
 .hero-text p { max-width: 34ch; font-size: 1.25rem; }
+.hero-text .report { max-width: none; font-size: 1rem; }
+.report a { display: inline-block; }
 .hero .source { margin-top: 0; }
 .map { position: relative; }
 .map svg { width: 100%; height: auto; overflow: visible; }
@@ -170,7 +172,7 @@ tbody th { font-weight: 500; }
 .label.added { color: var(--copper); }
 .label.over { top: var(--over); transform: translate(-50%, -100%); }
 @container page (min-width: 900px) {
-  .hero #f-hero .map { margin-top: -14.5cqi; }
+  .hero #f-hero .map { margin-top: max(-14.5cqi, -190px); }
   .label { font-size: 1rem; }
 }
 @container page (max-width: 599px) { .unit { display: none; } }
